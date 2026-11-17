@@ -10,6 +10,12 @@ public class PlayerMovement : NetworkBehaviour
     [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private bool isPlayerOne = true;
 
+    [Header("Input Actions")]
+    [SerializeField] private InputActionReference moveP1;
+    [SerializeField] private InputActionReference moveP2;
+
+    private InputAction activeMoveAction;
+
     [Header("Arena")]
     [SerializeField] private BoxCollider2D arenaBounds;
     [SerializeField] private float boundaryPadding = 0.35f;
@@ -22,6 +28,7 @@ public class PlayerMovement : NetworkBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         playerCollider = GetComponent<Collider2D>();
+
         rb.gravityScale = 0f;
         rb.freezeRotation = true;
     }
@@ -30,9 +37,31 @@ public class PlayerMovement : NetworkBehaviour
     {
         isPlayerOne = OwnerClientId == NetworkManager.ServerClientId;
 
-        if (IsOwner)
+        if (!IsOwner)
+            return;
+
+        AssignArenaBounds();
+
+        activeMoveAction = isPlayerOne
+            ? moveP1?.action
+            : moveP2?.action;
+
+        if (activeMoveAction != null)
         {
-            AssignArenaBounds();
+            activeMoveAction.Enable();
+        }
+        else
+        {
+            Debug.LogError("Movement Input Action is not assigned!", this);
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (IsOwner && activeMoveAction != null)
+        {
+            activeMoveAction.Disable();
+            activeMoveAction = null;
         }
     }
 
@@ -43,41 +72,13 @@ public class PlayerMovement : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsSpawned || !IsOwner)
+        if (!IsSpawned || !IsOwner || activeMoveAction == null)
         {
             movementInput = Vector2.zero;
             return;
         }
 
-        if (Keyboard.current != null &&
-    Keyboard.current.wKey.wasPressedThisFrame)
-        {
-            Debug.Log($"W pressed by owner {OwnerClientId}");
-        }
-
-        movementInput = Vector2.zero;
-
-        if (Keyboard.current == null)
-        {
-            Debug.LogWarning("No keyboard detected by Input System.", this);
-            return;
-        }
-
-        if (isPlayerOne)
-        {
-            if (Keyboard.current.wKey.isPressed) movementInput.y++;
-            if (Keyboard.current.sKey.isPressed) movementInput.y--;
-            if (Keyboard.current.aKey.isPressed) movementInput.x--;
-            if (Keyboard.current.dKey.isPressed) movementInput.x++;
-        }
-        else
-        {
-            if (Keyboard.current.upArrowKey.isPressed) movementInput.y++;
-            if (Keyboard.current.downArrowKey.isPressed) movementInput.y--;
-            if (Keyboard.current.leftArrowKey.isPressed) movementInput.x--;
-            if (Keyboard.current.rightArrowKey.isPressed) movementInput.x++;
-        }
-
+        movementInput = activeMoveAction.ReadValue<Vector2>();
         movementInput = Vector2.ClampMagnitude(movementInput, 1f);
     }
 
@@ -109,7 +110,6 @@ public class PlayerMovement : NetworkBehaviour
             );
         }
 
-        // Apply the movement after calculating the boundaries.
         rb.MovePosition(nextPosition);
     }
 
@@ -127,5 +127,4 @@ public class PlayerMovement : NetworkBehaviour
             Debug.LogError($"Could not find {arenaName} in the scene.", this);
         }
     }
-
 }

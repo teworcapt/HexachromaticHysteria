@@ -202,6 +202,7 @@ MonoBehaviour:
   fireInterval: 1.5
   moveSpeed: 2
   horizontalRange: 3
+  projectilePool: {fileID: 0}
 --- !u!114 &1622481442221104333
 MonoBehaviour:
   m_ObjectHideFlags: 0

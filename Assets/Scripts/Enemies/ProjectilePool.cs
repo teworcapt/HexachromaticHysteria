@@ -27,6 +27,12 @@ public class ProjectilePool : MonoBehaviour
             transform
         );
 
+        NetworkObject netObj = projectile.GetComponent<NetworkObject>();
+
+        Debug.Log(
+            $"[CREATED] InScenePlaced: {netObj.InScenePlaced}"
+        );
+
         projectile.gameObject.SetActive(false);
         available.Enqueue(projectile);
 
@@ -111,18 +117,28 @@ public class ProjectilePool : MonoBehaviour
             return;
         }
 
-
         projectile.transform.position = position;
+
+        Debug.Log(
+            $"[BEFORE ACTIVATION] InScenePlaced: {netObj.InScenePlaced}"
+        );
+
         projectile.gameObject.SetActive(true);
 
+        Debug.Log(
+            $"[AFTER ACTIVATION] InScenePlaced: {netObj.InScenePlaced}"
+        );
+
         projectile.Launch(direction, this, targetClientId);
+
+        Debug.Log(
+            $"[AFTER LAUNCH] InScenePlaced: {netObj.InScenePlaced}"
+        );
 
         if (!netObj.IsSpawned)
             netObj.Spawn(true);
 
-
         Debug.Log($"[ProjectilePool] Spawned: {netObj.IsSpawned}");
-
 
         Debug.Log($"[ProjectilePool] Spawned: {projectile.NetworkObject.IsSpawned}");
     }
@@ -138,12 +154,17 @@ public class ProjectilePool : MonoBehaviour
         NetworkObject netObj = projectile.GetComponent<NetworkObject>();
 
         if (netObj != null && netObj.IsSpawned)
+        {
             netObj.Despawn(false);
+        }
 
         projectile.gameObject.SetActive(false);
 
-        // Don't re-parent network objects after despawning.
+        Debug.Log($"[BEFORE ENQUEUE] InScenePlaced: {netObj.InScenePlaced}");
+
         available.Enqueue(projectile);
+
+        Debug.Log($"[AFTER ENQUEUE] InScenePlaced: {netObj.InScenePlaced}");
     }
 
 }

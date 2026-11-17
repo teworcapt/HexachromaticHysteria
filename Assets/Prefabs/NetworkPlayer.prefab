@@ -255,6 +255,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c39a53d316f88146ae35822c74c3374, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerLives
+  ShowTopMostFoldoutHeaderGroup: 1
   startingLives: 3
   livesText: {fileID: 0}
 --- !u!114 &9127624330154130578
@@ -272,5 +273,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   moveSpeed: 5
   isPlayerOne: 1
+  moveP1: {fileID: -5381820296696491020, guid: eedeed1c0540f854b8207a08384d74c4, type: 3}
+  moveP2: {fileID: -6344253936038182072, guid: eedeed1c0540f854b8207a08384d74c4, type: 3}
   arenaBounds: {fileID: 0}
   boundaryPadding: 0.35
