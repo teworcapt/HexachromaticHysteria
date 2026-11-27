@@ -10,6 +10,7 @@ public class PlayerLives : NetworkBehaviour
 
     [Header("UI")]
     [SerializeField] private TMP_Text livesText;
+
     private static bool gameOver;
 
     private NetworkVariable<int> currentLives = new NetworkVariable<int>(
@@ -27,8 +28,7 @@ public class PlayerLives : NetworkBehaviour
 
         currentLives.OnValueChanged += OnLivesChanged;
 
-            FindLivesText();
-
+        FindLivesText();
         UpdateLivesDisplay(CurrentLives);
     }
 
@@ -51,19 +51,8 @@ public class PlayerLives : NetworkBehaviour
 
         GameObject textObject = GameObject.Find(textObjectName);
 
-        if (textObject == null)
-        {
-            Debug.LogError($"Could not find {textObjectName}!");
-            return;
-        }
-
-        livesText = textObject.GetComponent<TMPro.TMP_Text>();
-
-        if (livesText == null)
-        {
-            Debug.LogError($"{textObjectName} has no TMP_Text component!");
-            return;
-        }
+        if (textObject != null)
+            livesText = textObject.GetComponent<TMP_Text>();
 
         UpdateLivesDisplay(CurrentLives);
     }
@@ -75,15 +64,10 @@ public class PlayerLives : NetworkBehaviour
 
         currentLives.Value--;
 
-        Debug.Log(
-            $"{gameObject.name} lost a life! Lives remaining: {currentLives.Value}"
-        );
-
         if (currentLives.Value <= 0 && !gameOver)
         {
             gameOver = true;
 
-            // Stop enemy spawning when the match ends.
             FindFirstObjectByType<EnemySpawner>()?.StopSpawning();
 
             ulong winnerClientId =
@@ -104,6 +88,7 @@ public class PlayerLives : NetworkBehaviour
     public void ResetLivesServer()
     {
         gameOver = false;
+
         if (!IsServer)
             return;
 
@@ -118,5 +103,4 @@ public class PlayerLives : NetworkBehaviour
         if (ui != null)
             ui.ShowWinner(winnerClientId);
     }
-
 }

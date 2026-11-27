@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using TMPro;
 using Unity.Netcode;
@@ -27,25 +26,19 @@ public class MatchTimer : NetworkBehaviour
         );
 
     private EnemySpawner enemySpawner;
-
+    private bool restartInProgress;
 
     public override void OnNetworkSpawn()
     {
-        Debug.Log($"[MatchTimer] Spawned! IsServer={IsServer}, IsClient={IsClient}");
-
         if (IsServer)
             timeRemaining.Value = matchDuration;
 
         GameObject p1Canvas = GameObject.Find("Player1Canvas");
         GameObject p2Canvas = GameObject.Find("Player2Canvas");
 
-        Debug.Log($"[MatchTimer] P1 Canvas found: {p1Canvas != null}");
-        Debug.Log($"[MatchTimer] P2 Canvas found: {p2Canvas != null}");
-
         if (p1Canvas != null)
         {
             Transform timer = p1Canvas.transform.Find("MatchTimer_1");
-            Debug.Log($"[MatchTimer] P1 timer found: {timer != null}");
 
             if (timer != null)
                 MatchTimer_1 = timer.GetComponentInChildren<TMP_Text>();
@@ -54,7 +47,6 @@ public class MatchTimer : NetworkBehaviour
         if (p2Canvas != null)
         {
             Transform timer = p2Canvas.transform.Find("MatchTimer_2");
-            Debug.Log($"[MatchTimer] P2 timer found: {timer != null}");
 
             if (timer != null)
                 MatchTimer_2 = timer.GetComponentInChildren<TMP_Text>();
@@ -65,11 +57,8 @@ public class MatchTimer : NetworkBehaviour
 
         enemySpawner = FindFirstObjectByType<EnemySpawner>();
 
-        Debug.Log($"[MatchTimer] EnemySpawner found: {enemySpawner != null}");
-
         UpdateTimerDisplay(timeRemaining.Value);
     }
-
 
     public override void OnNetworkDespawn()
     {
@@ -120,51 +109,36 @@ public class MatchTimer : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    public void RequestRestartServerRpc(
-        RpcParams rpcParams = default)
+    public void RequestRestartServerRpc(RpcParams rpcParams = default)
     {
-        if (!IsServer)
-            return;
-
-        // Only allow one restart request at a time.
-        if (restartInProgress)
+        if (!IsServer || restartInProgress)
             return;
 
         restartInProgress = true;
 
-        EnemySpawner spawner =
-            FindFirstObjectByType<EnemySpawner>();
+        EnemySpawner spawner = FindFirstObjectByType<EnemySpawner>();
 
         if (spawner == null)
         {
-            Debug.LogError("Cannot restart: EnemySpawner not found.");
             restartInProgress = false;
             return;
         }
 
-        // Restore lives for both players.
         PlayerLives[] players =
-            FindObjectsByType<PlayerLives>(
-                FindObjectsSortMode.None
-            );
+            FindObjectsByType<PlayerLives>(FindObjectsSortMode.None);
 
         foreach (PlayerLives player in players)
             player.ResetLivesServer();
 
-        // Reset the timer before starting the new round.
         timerStarted.Value = false;
         timeRemaining.Value = matchDuration;
 
-        // Reset enemies and begin the next round.
         spawner.RestartMatch();
 
-        // Hide winner panels on all clients.
         HideWinnerClientRpc();
 
         restartInProgress = false;
     }
-
-    private bool restartInProgress;
 
     [ClientRpc]
     private void HideWinnerClientRpc()
@@ -174,5 +148,4 @@ public class MatchTimer : NetworkBehaviour
         if (ui != null)
             ui.HideWinner();
     }
-
 }

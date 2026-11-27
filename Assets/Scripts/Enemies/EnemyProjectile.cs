@@ -22,13 +22,14 @@ public class EnemyProjectile : NetworkBehaviour
             NetworkVariableWritePermission.Server
         );
 
+    private ulong pendingTargetClientId;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         rb.gravityScale = 0f;
         rb.bodyType = RigidbodyType2D.Kinematic;
     }
-
 
     public void Launch(
         Vector2 newDirection,
@@ -45,14 +46,11 @@ public class EnemyProjectile : NetworkBehaviour
         pendingTargetClientId = targetId;
     }
 
-    private ulong pendingTargetClientId;
-
     public override void OnNetworkSpawn()
     {
         if (IsServer)
             targetClientId.Value = pendingTargetClientId;
     }
-
 
     private void FixedUpdate()
     {
@@ -77,40 +75,18 @@ public class EnemyProjectile : NetworkBehaviour
         if (!IsSpawned || !IsServer)
             return;
 
-        Debug.Log($"[Bullet] Collided with: {other.name}");
-
         NetworkObject hitNetworkObject =
             other.GetComponentInParent<NetworkObject>();
-
-        if (hitNetworkObject != null)
-        {
-            Debug.Log(
-                $"[Bullet] NetworkObject: {hitNetworkObject.name}, " +
-                $"Owner ID: {hitNetworkObject.OwnerClientId}"
-            );
-        }
-        else
-        {
-            Debug.Log("[Bullet] No NetworkObject found in collider parents.");
-        }
 
         PlayerLives lives =
             other.GetComponentInParent<PlayerLives>();
 
         if (lives == null)
-        {
-            Debug.Log("[Bullet] No PlayerLives found in collider parents.");
             return;
-        }
-
-        Debug.Log($"[Bullet] Found PlayerLives on: {lives.gameObject.name}");
 
         if (hitNetworkObject == null ||
             hitNetworkObject.OwnerClientId != targetClientId.Value)
-        {
-            Debug.Log("[Bullet] Collision is not with the intended player.");
             return;
-        }
 
         lives.LoseLife();
         ReturnToPool();

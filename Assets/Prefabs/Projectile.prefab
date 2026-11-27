@@ -13,8 +13,8 @@ GameObject:
   - component: {fileID: 657791247851321599}
   - component: {fileID: 2979374718661161629}
   - component: {fileID: 3939938457330135005}
-  - component: {fileID: 5773176111967772725}
   - component: {fileID: 616380790374019396}
+  - component: {fileID: 5773176111967772725}
   m_Layer: 0
   m_Name: Projectile
   m_TagString: Untagged
@@ -186,21 +186,6 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
---- !u!114 &5773176111967772725
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5061775864044135254}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d56f7d88094e631448eae09412615902, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyProjectile
-  ShowTopMostFoldoutHeaderGroup: 1
-  speed: 4
-  lifetime: 5
 --- !u!114 &616380790374019396
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -247,3 +232,18 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!114 &5773176111967772725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5061775864044135254}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d56f7d88094e631448eae09412615902, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyProjectile
+  ShowTopMostFoldoutHeaderGroup: 1
+  speed: 4
+  lifetime: 5

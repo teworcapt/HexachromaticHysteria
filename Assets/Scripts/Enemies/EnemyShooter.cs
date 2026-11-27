@@ -90,22 +90,9 @@ public class EnemyShooter : NetworkBehaviour
 
     private void Shoot()
     {
-        if (projectilePool == null)
-        {
-            Debug.LogError("Projectile Pool is missing!", this);
-            return;
-        }
-
-        if (target == null)
-        {
-            Debug.LogError("Enemy target is missing!", this);
-            return;
-        }
 
         Vector2 direction =
             ((Vector2)target.position - (Vector2)transform.position).normalized;
-
-        Debug.Log("Enemy is firing!");
 
         projectilePool.GetProjectile(
             transform.position,

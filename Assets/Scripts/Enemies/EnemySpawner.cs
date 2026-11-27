@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using Unity.Netcode;
 using System.Collections.Generic;
@@ -16,14 +15,12 @@ public class EnemySpawner : MonoBehaviour
     private bool matchStarted;
 
     private readonly HashSet<ulong> spawnedPlayers = new();
+    private readonly List<NetworkObject> spawnedEnemies = new();
 
     public bool MatchStarted => matchStarted;
-    private readonly List<NetworkObject> spawnedEnemies = new();
 
     private void Start()
     {
-        Debug.Log("[EnemySpawner] Start() called.");
-
         networkManager = NetworkManager.Singleton;
 
         if (networkManager == null)
@@ -34,11 +31,6 @@ public class EnemySpawner : MonoBehaviour
 
         networkManager.OnServerStarted += HandleServerStarted;
         networkManager.OnClientConnectedCallback += HandleClientConnected;
-
-        Debug.Log(
-            $"[EnemySpawner] Initialized. IsServer: {networkManager.IsServer}, " +
-            $"IsClient: {networkManager.IsClient}"
-        );
 
         if (networkManager.IsServer)
             TryStartMatch();
@@ -55,14 +47,11 @@ public class EnemySpawner : MonoBehaviour
 
     private void HandleServerStarted()
     {
-        Debug.Log("[EnemySpawner] Server started.");
         TryStartMatch();
     }
 
     private void HandleClientConnected(ulong clientId)
     {
-        Debug.Log($"[EnemySpawner] Client connected: {clientId}");
-
         if (networkManager == null || !networkManager.IsServer)
             return;
 
@@ -71,42 +60,13 @@ public class EnemySpawner : MonoBehaviour
 
     private void TryStartMatch()
     {
-        if (networkManager == null)
-        {
-            Debug.LogError("[EnemySpawner] NetworkManager is null.");
-            return;
-        }
-
-        Debug.Log(
-            $"[EnemySpawner] Checking players: " +
-            $"{networkManager.ConnectedClientsIds.Count}"
-        );
-
         if (matchStarted)
             return;
 
         if (!networkManager.IsServer ||
             networkManager.ConnectedClientsIds.Count < 2)
-        {
-            Debug.Log("[EnemySpawner] Waiting for second player.");
             return;
-        }
 
-        if (enemyPrefab == null)
-        {
-            Debug.LogError("[EnemySpawner] Enemy prefab is not assigned!");
-            return;
-        }
-
-        if (matchTimerPrefab == null)
-        {
-            Debug.LogError("[EnemySpawner] Match timer prefab is not assigned!");
-            return;
-        }
-
-        Debug.Log("[EnemySpawner] Both players connected! Starting match.");
-
-        // Spawn the networked timer.
         NetworkObject timer = Instantiate(
             matchTimerPrefab,
             Vector3.zero,
@@ -115,10 +75,8 @@ public class EnemySpawner : MonoBehaviour
 
         timer.Spawn();
 
-        // Mark the match as started.
         matchStarted = true;
 
-        // Spawn one enemy for each connected player.
         foreach (ulong clientId in networkManager.ConnectedClientsIds)
             SpawnEnemyForPlayer(clientId);
     }
@@ -162,10 +120,9 @@ public class EnemySpawner : MonoBehaviour
         }
 
         enemy.Spawn(true);
+
         spawnedEnemies.Add(enemy);
         spawnedPlayers.Add(clientId);
-
-        Debug.Log($"[EnemySpawner] Spawned enemy for client {clientId}.");
     }
 
     public void StopSpawning()
@@ -182,7 +139,6 @@ public class EnemySpawner : MonoBehaviour
         if (networkManager == null || !networkManager.IsServer)
             return;
 
-        // Remove old enemies.
         foreach (NetworkObject enemy in spawnedEnemies)
         {
             if (enemy != null && enemy.IsSpawned)
@@ -192,7 +148,6 @@ public class EnemySpawner : MonoBehaviour
         spawnedEnemies.Clear();
         spawnedPlayers.Clear();
 
-        // Remove any active enemy projectiles.
         EnemyProjectile[] projectiles =
             FindObjectsByType<EnemyProjectile>(
                 FindObjectsSortMode.None
@@ -210,17 +165,8 @@ public class EnemySpawner : MonoBehaviour
         matchStarted = false;
 
         foreach (ulong clientId in networkManager.ConnectedClientsIds)
-        {
             SpawnEnemyForPlayer(clientId);
-        }
 
         matchStarted = spawnedPlayers.Count >= 2;
-
-        Debug.Log(
-            matchStarted
-                ? "[EnemySpawner] New round started."
-                : "[EnemySpawner] Could not spawn all enemies."
-        );
     }
-
 }
