@@ -1,5 +1,7 @@
+
 using UnityEngine;
 using Unity.Netcode;
+using System.Collections;
 using System.Collections.Generic;
 
 public class EnemySpawner : MonoBehaviour
@@ -10,6 +12,14 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private Transform player2SpawnPoint;
     [SerializeField] private ProjectilePool projectilePool;
     [SerializeField] private NetworkObject matchTimerPrefab;
+
+    [Header("Arena Bounds")]
+    [SerializeField] private BoxCollider2D arenaP1;
+    [SerializeField] private BoxCollider2D arenaP2;
+
+    [Header("Dragon Types")]
+    [SerializeField] private DragonType player1DragonType;
+    [SerializeField] private DragonType player2DragonType;
 
     private NetworkManager networkManager;
     private bool matchStarted;
@@ -67,18 +77,27 @@ public class EnemySpawner : MonoBehaviour
             networkManager.ConnectedClientsIds.Count < 2)
             return;
 
-        NetworkObject timer = Instantiate(
-            matchTimerPrefab,
-            Vector3.zero,
-            Quaternion.identity
-        );
+        if (matchTimerPrefab != null)
+        {
+            NetworkObject timer = Instantiate(
+                matchTimerPrefab,
+                Vector3.zero,
+                Quaternion.identity
+            );
 
-        timer.Spawn();
+            timer.Spawn();
+        }
+        else
+        {
+            Debug.LogError("[EnemySpawner] Match Timer Prefab is missing!");
+        }
 
         matchStarted = true;
 
         foreach (ulong clientId in networkManager.ConnectedClientsIds)
+        {
             SpawnEnemyForPlayer(clientId);
+        }
     }
 
     private void SpawnEnemyForPlayer(ulong clientId)
@@ -93,6 +112,20 @@ public class EnemySpawner : MonoBehaviour
             ? player1SpawnPoint
             : player2SpawnPoint;
 
+        DragonType dragonType = isPlayerOne
+            ? player1DragonType
+            : player2DragonType;
+
+        BoxCollider2D arenaBounds = isPlayerOne
+            ? arenaP1
+            : arenaP2;
+
+        if (enemyPrefab == null)
+        {
+            Debug.LogError("[EnemySpawner] Enemy Prefab is missing!");
+            return;
+        }
+
         if (spawnPoint == null)
         {
             Debug.LogError(
@@ -101,28 +134,108 @@ public class EnemySpawner : MonoBehaviour
             return;
         }
 
+        if (arenaBounds == null)
+        {
+            Debug.LogError(
+                $"[EnemySpawner] Missing arena bounds for client {clientId}."
+            );
+            return;
+        }
+
+        // Create enemy
         NetworkObject enemy = Instantiate(
             enemyPrefab,
             spawnPoint.position,
             spawnPoint.rotation
         );
 
+        // Assign dragon type
+        DragonController dragonController =
+            enemy.GetComponent<DragonController>();
+
+        if (dragonController != null)
+        {
+            dragonController.SetDragonType(dragonType);
+        }
+        else
+        {
+            Debug.LogError(
+                "[EnemySpawner] DragonController component missing!"
+            );
+        }
+
+        // Assign enemy shooter settings
         EnemyShooter shooter = enemy.GetComponent<EnemyShooter>();
 
         if (shooter != null)
         {
             shooter.SetTargetClient(clientId);
             shooter.SetProjectilePool(projectilePool);
+            shooter.SetArenaBounds(arenaBounds);
         }
         else
         {
             Debug.LogError("[EnemySpawner] EnemyShooter component missing!");
         }
 
+        // Spawn enemy over network
         enemy.Spawn(true);
+
+        // Connect enemy health to the corresponding player skill
+        EnemyHealth enemyHealth = enemy.GetComponent<EnemyHealth>();
+
+        if (enemyHealth != null)
+        {
+            StartCoroutine(AssignSkillTarget(clientId, enemyHealth));
+        }
+        else
+        {
+            Debug.LogError("[EnemySpawner] EnemyHealth component missing!");
+        }
 
         spawnedEnemies.Add(enemy);
         spawnedPlayers.Add(clientId);
+
+        Debug.Log($"[EnemySpawner] Enemy spawned for client {clientId}.");
+    }
+
+    private IEnumerator AssignSkillTarget(
+        ulong clientId,
+        EnemyHealth enemyHealth)
+    {
+        float timeout = 10f;
+        float elapsed = 0f;
+
+        while (elapsed < timeout)
+        {
+            PlayerSkill[] skills =
+                FindObjectsByType<PlayerSkill>(
+                    FindObjectsSortMode.None
+                );
+
+            foreach (PlayerSkill skill in skills)
+            {
+                if (skill != null &&
+                    skill.IsSpawned &&
+                    skill.OwnerClientId == clientId)
+                {
+                    skill.SetTargetEnemy(enemyHealth);
+
+                    Debug.Log(
+                        $"[EnemySpawner] Skill target assigned to client {clientId}."
+                    );
+
+                    yield break;
+                }
+            }
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        Debug.LogError(
+            $"[EnemySpawner] Could not find PlayerSkill for client {clientId}."
+        );
     }
 
     public void StopSpawning()
@@ -139,6 +252,7 @@ public class EnemySpawner : MonoBehaviour
         if (networkManager == null || !networkManager.IsServer)
             return;
 
+        // Despawn previous enemies
         foreach (NetworkObject enemy in spawnedEnemies)
         {
             if (enemy != null && enemy.IsSpawned)
@@ -148,6 +262,7 @@ public class EnemySpawner : MonoBehaviour
         spawnedEnemies.Clear();
         spawnedPlayers.Clear();
 
+        // Despawn existing enemy projectiles
         EnemyProjectile[] projectiles =
             FindObjectsByType<EnemyProjectile>(
                 FindObjectsSortMode.None
@@ -162,10 +277,13 @@ public class EnemySpawner : MonoBehaviour
                 netObj.Despawn(true);
         }
 
+        // Spawn new enemies
         matchStarted = false;
 
         foreach (ulong clientId in networkManager.ConnectedClientsIds)
+        {
             SpawnEnemyForPlayer(clientId);
+        }
 
         matchStarted = spawnedPlayers.Count >= 2;
     }

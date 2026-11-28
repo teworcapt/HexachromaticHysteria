@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
@@ -36,7 +35,8 @@ public class ProjectilePool : MonoBehaviour
     public void GetProjectile(
         Vector2 position,
         Vector2 direction,
-        ulong targetClientId)
+        ulong targetClientId,
+        BoxCollider2D arenaBounds)
     {
         if (NetworkManager.Singleton == null ||
             !NetworkManager.Singleton.IsServer)
@@ -45,6 +45,12 @@ public class ProjectilePool : MonoBehaviour
         if (projectilePrefab == null)
         {
             Debug.LogError("[ProjectilePool] Projectile Prefab is not assigned!", this);
+            return;
+        }
+
+        if (arenaBounds == null)
+        {
+            Debug.LogError("[ProjectilePool] Arena bounds are not assigned!", this);
             return;
         }
 
@@ -84,10 +90,10 @@ public class ProjectilePool : MonoBehaviour
         projectile.transform.position = position;
         projectile.gameObject.SetActive(true);
 
-        projectile.Launch(direction, this, targetClientId);
-
         if (!netObj.IsSpawned)
             netObj.Spawn(true);
+
+        projectile.Launch(direction, this, targetClientId, arenaBounds);
     }
 
     public void ReturnProjectile(EnemyProjectile projectile)

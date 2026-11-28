@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using Unity.Netcode;
 
@@ -11,7 +10,23 @@ public class EnemyShooter : NetworkBehaviour
     [SerializeField] private float moveSpeed = 2f;
     [SerializeField] private float horizontalRange = 3f;
 
+    [Header("References")]
     [SerializeField] private ProjectilePool projectilePool;
+    [SerializeField] private BoxCollider2D arenaBounds;
+
+    [Header("Fire Dragon - X Pattern")]
+    [SerializeField] private float xPatternAngle = 45f;
+
+    [Header("Wind Dragon - Spiral Pattern")]
+    [SerializeField] private float windFireInterval = 0.3f;
+    [SerializeField] private float spiralRotationStep = 18f;
+
+    [Header("Earth Dragon - Spread Pattern")]
+    [SerializeField] private int spreadBulletCount = 5;
+    [SerializeField] private float spreadAngle = 60f;
+
+    [Header("Water Dragon - Circular Pattern")]
+    [SerializeField] private int circularBulletCount = 12;
 
     private Transform target;
     private ulong targetClientId;
@@ -19,18 +34,36 @@ public class EnemyShooter : NetworkBehaviour
     private Vector3 startingPosition;
     private int moveDirection = 1;
 
+    private float spiralAngle;
+
+    private DragonController dragonController;
+
     public void SetTargetClient(ulong clientId)
     {
         targetClientId = clientId;
     }
 
+    public void SetProjectilePool(ProjectilePool pool)
+    {
+        projectilePool = pool;
+    }
+
+    public void SetArenaBounds(BoxCollider2D bounds)
+    {
+        arenaBounds = bounds;
+    }
+
     public override void OnNetworkSpawn()
     {
+        dragonController = GetComponent<DragonController>();
+
         if (!IsServer)
             return;
 
         startingPosition = transform.position;
         fireTimer = fireInterval;
+        spiralAngle = 0f;
+
         FindTarget();
     }
 
@@ -57,15 +90,21 @@ public class EnemyShooter : NetworkBehaviour
 
         MoveSideToSide();
 
-        if (target == null)
+        if (target == null || projectilePool == null || arenaBounds == null)
             return;
+
+        float currentFireInterval =
+            dragonController != null &&
+            dragonController.CurrentDragonType == DragonType.WindDragon
+                ? windFireInterval
+                : fireInterval;
 
         fireTimer -= Time.deltaTime;
 
         if (fireTimer <= 0f)
         {
             Shoot();
-            fireTimer = fireInterval;
+            fireTimer = currentFireInterval;
         }
     }
 
@@ -83,21 +122,109 @@ public class EnemyShooter : NetworkBehaviour
             moveDirection = 1;
     }
 
-    public void SetProjectilePool(ProjectilePool pool)
-    {
-        projectilePool = pool;
-    }
-
     private void Shoot()
     {
+        if (dragonController == null)
+            dragonController = GetComponent<DragonController>();
 
-        Vector2 direction =
+        if (dragonController == null)
+            return;
+
+        switch (dragonController.CurrentDragonType)
+        {
+            case DragonType.FireDragon:
+                ShootXPattern();
+                break;
+
+            case DragonType.WindDragon:
+                ShootSpiralPattern();
+                break;
+
+            case DragonType.EarthDragon:
+                ShootEarthPattern();
+                break;
+
+            case DragonType.WaterDragon:
+                ShootCircularPattern();
+                break;
+        }
+    }
+
+    // FIRE - X PATTERN
+    private void ShootXPattern()
+    {
+        Vector2 targetDirection =
             ((Vector2)target.position - (Vector2)transform.position).normalized;
+
+        float baseAngle = Mathf.Atan2(
+            targetDirection.y,
+            targetDirection.x
+        ) * Mathf.Rad2Deg;
+
+        float[] angles = { -45f, 45f, 135f, 225f };
+
+        foreach (float angle in angles)
+        {
+            ShootAtAngle(baseAngle + angle);
+        }
+    }
+
+    // WIND - SPIRAL PATTERN
+    private void ShootSpiralPattern()
+    {
+        // Fire two opposing bullets whose angles rotate over time.
+        ShootAtAngle(spiralAngle);
+        ShootAtAngle(spiralAngle + 180f);
+
+        spiralAngle += spiralRotationStep;
+
+        if (spiralAngle >= 360f)
+            spiralAngle -= 360f;
+    }
+
+    // EARTH - X + CROSS PATTERN
+    private void ShootEarthPattern()
+    {
+        float[] angles =
+        {
+        0f, 45f, 90f, 135f,
+        180f, 225f, 270f, 315f
+    };
+
+        foreach (float angle in angles)
+        {
+            ShootAtAngle(angle);
+        }
+    }
+
+
+    // WATER - CIRCULAR PATTERN
+    private void ShootCircularPattern()
+    {
+        if (circularBulletCount <= 0)
+            return;
+
+        float angleStep = 360f / circularBulletCount;
+
+        for (int i = 0; i < circularBulletCount; i++)
+        {
+            ShootAtAngle(angleStep * i);
+        }
+    }
+
+    // COMMON BULLET FIRING METHOD
+    private void ShootAtAngle(float angle)
+    {
+        Vector2 direction = new Vector2(
+            Mathf.Cos(angle * Mathf.Deg2Rad),
+            Mathf.Sin(angle * Mathf.Deg2Rad)
+        );
 
         projectilePool.GetProjectile(
             transform.position,
             direction,
-            targetClientId
+            targetClientId,
+            arenaBounds
         );
     }
 }

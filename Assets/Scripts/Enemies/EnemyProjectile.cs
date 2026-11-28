@@ -1,105 +1,114 @@
-
 using UnityEngine;
 using Unity.Netcode;
 
 [RequireComponent(typeof(Rigidbody2D))]
-[RequireComponent(typeof(Collider2D))]
-[RequireComponent(typeof(NetworkObject))]
 public class EnemyProjectile : NetworkBehaviour
 {
+    [Header("Projectile Settings")]
     [SerializeField] private float speed = 4f;
     [SerializeField] private float lifetime = 5f;
+    [SerializeField] private float boundaryPadding = 0.5f;
 
     private Rigidbody2D rb;
     private Vector2 direction;
-    private ProjectilePool pool;
-    private float remainingLifetime;
+    private float lifeTimer;
 
-    private readonly NetworkVariable<ulong> targetClientId =
+    private ProjectilePool pool;
+    private BoxCollider2D arenaBounds;
+
+    private NetworkVariable<ulong> targetClientId =
         new NetworkVariable<ulong>(
-            ulong.MaxValue,
+            0,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
 
-    private ulong pendingTargetClientId;
-
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
-        rb.gravityScale = 0f;
-        rb.bodyType = RigidbodyType2D.Kinematic;
     }
 
     public void Launch(
         Vector2 newDirection,
         ProjectilePool ownerPool,
-        ulong targetId)
+        ulong targetId,
+        BoxCollider2D assignedArena)
     {
-        pool = ownerPool;
         direction = newDirection.normalized;
-        remainingLifetime = lifetime;
+        pool = ownerPool;
+        arenaBounds = assignedArena;
+        lifeTimer = lifetime;
+
+        targetClientId.Value = targetId;
 
         rb.position = transform.position;
         rb.linearVelocity = Vector2.zero;
-
-        pendingTargetClientId = targetId;
-    }
-
-    public override void OnNetworkSpawn()
-    {
-        if (IsServer)
-            targetClientId.Value = pendingTargetClientId;
     }
 
     private void FixedUpdate()
     {
-        if (!IsSpawned || !IsServer)
+        if (!IsServer || !IsSpawned)
             return;
 
-        remainingLifetime -= Time.fixedDeltaTime;
+        rb.MovePosition(rb.position + direction * speed * Time.fixedDeltaTime);
 
-        if (remainingLifetime <= 0f)
+        lifeTimer -= Time.fixedDeltaTime;
+
+        if (lifeTimer <= 0f)
         {
             ReturnToPool();
             return;
         }
 
-        rb.MovePosition(
-            rb.position + direction * speed * Time.fixedDeltaTime
-        );
+        CheckArenaBounds();
+    }
+
+    private void CheckArenaBounds()
+    {
+        if (arenaBounds == null)
+            return;
+
+        Bounds bounds = arenaBounds.bounds;
+
+        // Allow a small margin beyond the arena boundary.
+        bounds.Expand(boundaryPadding * 2f);
+
+        if (!bounds.Contains(rb.position))
+        {
+            ReturnToPool();
+        }
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!IsSpawned || !IsServer)
+        if (!IsServer || !IsSpawned)
             return;
 
         NetworkObject hitNetworkObject =
             other.GetComponentInParent<NetworkObject>();
 
-        PlayerLives lives =
-            other.GetComponentInParent<PlayerLives>();
-
-        if (lives == null)
+        if (hitNetworkObject == null)
             return;
 
-        if (hitNetworkObject == null ||
-            hitNetworkObject.OwnerClientId != targetClientId.Value)
+        // Only damage the intended player.
+        if (hitNetworkObject.OwnerClientId != targetClientId.Value)
             return;
 
-        lives.LoseLife();
-        ReturnToPool();
+        PlayerLives playerLives =
+            hitNetworkObject.GetComponentInChildren<PlayerLives>();
+
+        if (playerLives != null)
+        {
+            playerLives.LoseLife();
+            ReturnToPool();
+        }
     }
 
     private void ReturnToPool()
     {
-        if (!IsServer)
+        if (!IsServer || !IsSpawned || pool == null)
             return;
 
-        if (pool != null)
-            pool.ReturnProjectile(this);
-        else
-            NetworkObject.Despawn(true);
+        pool.ReturnProjectile(this);
     }
 }
