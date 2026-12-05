@@ -476,14 +476,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2702121875
+  GlobalObjectIdHash: 1993756700
   InScenePlacedSourceGlobalObjectIdHash: 3143420061
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -550,17 +550,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyShooter
   ShowTopMostFoldoutHeaderGroup: 1
-  fireInterval: 1.5
-  moveSpeed: 2
+  fireInterval: 2
+  moveSpeed: 1
   horizontalRange: 3
   projectilePool: {fileID: 0}
   arenaBounds: {fileID: 0}
   xPatternAngle: 45
   windFireInterval: 0.3
-  spiralRotationStep: 18
+  spiralRotationStep: 30
   spreadBulletCount: 5
   spreadAngle: 60
-  circularBulletCount: 12
+  circularBulletCount: 16
 --- !u!114 &1608654798987979331
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -574,10 +574,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DragonController
   ShowTopMostFoldoutHeaderGroup: 1
-  fireDragonSprite: {fileID: 0}
-  windDragonSprite: {fileID: 0}
-  earthDragonSprite: {fileID: 0}
-  waterDragonSprite: {fileID: 0}
+  fireColor: {r: 1, g: 0.25, b: 0.08, a: 1}
+  windColor: {r: 0.2, g: 0.8, b: 0.25, a: 1}
+  earthColor: {r: 0.55, g: 0.35, b: 0.2, a: 1}
+  waterColor: {r: 0.1, g: 0.3, b: 1, a: 1}
 --- !u!114 &3607803268809368429
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -591,7 +591,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
   ShowTopMostFoldoutHeaderGroup: 1
-  maxHealth: 100
+  maxHealth: 10
   healthBar: {fileID: 5805168294089011389}
 --- !u!1 &7059325572044508591
 GameObject:

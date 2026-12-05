@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using Unity.Netcode;
 
@@ -16,12 +17,7 @@ public class EnemyProjectile : NetworkBehaviour
     private ProjectilePool pool;
     private BoxCollider2D arenaBounds;
 
-    private NetworkVariable<ulong> targetClientId =
-        new NetworkVariable<ulong>(
-            0,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
+    private ulong targetClientId;
 
     private void Awake()
     {
@@ -36,10 +32,10 @@ public class EnemyProjectile : NetworkBehaviour
     {
         direction = newDirection.normalized;
         pool = ownerPool;
+        targetClientId = targetId;
         arenaBounds = assignedArena;
-        lifeTimer = lifetime;
 
-        targetClientId.Value = targetId;
+        lifeTimer = lifetime;
 
         rb.position = transform.position;
         rb.linearVelocity = Vector2.zero;
@@ -50,7 +46,9 @@ public class EnemyProjectile : NetworkBehaviour
         if (!IsServer || !IsSpawned)
             return;
 
-        rb.MovePosition(rb.position + direction * speed * Time.fixedDeltaTime);
+        rb.MovePosition(
+            rb.position + direction * speed * Time.fixedDeltaTime
+        );
 
         lifeTimer -= Time.fixedDeltaTime;
 
@@ -69,8 +67,6 @@ public class EnemyProjectile : NetworkBehaviour
             return;
 
         Bounds bounds = arenaBounds.bounds;
-
-        // Allow a small margin beyond the arena boundary.
         bounds.Expand(boundaryPadding * 2f);
 
         if (!bounds.Contains(rb.position))
@@ -90,16 +86,18 @@ public class EnemyProjectile : NetworkBehaviour
         if (hitNetworkObject == null)
             return;
 
-        // Only damage the intended player.
-        if (hitNetworkObject.OwnerClientId != targetClientId.Value)
+        // Only hit the player this projectile was targeting.
+        if (hitNetworkObject.OwnerClientId != targetClientId)
             return;
 
         PlayerLives playerLives =
-            hitNetworkObject.GetComponentInChildren<PlayerLives>();
+            hitNetworkObject.GetComponent<PlayerLives>();
 
         if (playerLives != null)
         {
             playerLives.LoseLife();
+
+            // The projectile disappears even if the player is invulnerable.
             ReturnToPool();
         }
     }

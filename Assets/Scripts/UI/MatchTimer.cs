@@ -1,38 +1,23 @@
+
 using UnityEngine;
 using TMPro;
 using Unity.Netcode;
 
 public class MatchTimer : NetworkBehaviour
 {
-    [Header("Timer Settings")]
-    [SerializeField] private float matchDuration = 120f;
-
     [Header("Timer Displays")]
     [SerializeField] private TMP_Text MatchTimer_1;
     [SerializeField] private TMP_Text MatchTimer_2;
 
-    private NetworkVariable<float> timeRemaining =
-        new NetworkVariable<float>(
-            120f,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
-
-    private NetworkVariable<bool> timerStarted =
-        new NetworkVariable<bool>(
-            false,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
-
-    private EnemySpawner enemySpawner;
+    private MatchTimerSync matchTimerSync;
     private bool restartInProgress;
 
     public override void OnNetworkSpawn()
     {
-        if (IsServer)
-            timeRemaining.Value = matchDuration;
+        // Find the synchronized stopwatch.
+        matchTimerSync = FindFirstObjectByType<MatchTimerSync>();
 
+        // Automatically find both timer displays.
         GameObject p1Canvas = GameObject.Find("Player1Canvas");
         GameObject p2Canvas = GameObject.Find("Player2Canvas");
 
@@ -52,35 +37,24 @@ public class MatchTimer : NetworkBehaviour
                 MatchTimer_2 = timer.GetComponentInChildren<TMP_Text>();
         }
 
-        timeRemaining.OnValueChanged += OnTimeChanged;
-        timerStarted.OnValueChanged += OnTimerStartedChanged;
+        if (matchTimerSync != null)
+        {
+            matchTimerSync.TimeRemaining.OnValueChanged += OnTimeChanged;
 
-        enemySpawner = FindFirstObjectByType<EnemySpawner>();
-
-        UpdateTimerDisplay(timeRemaining.Value);
+            UpdateTimerDisplay(matchTimerSync.TimeRemaining.Value);
+        }
+        else
+        {
+            Debug.LogError("[MatchTimer] MatchTimerSync was not found!");
+        }
     }
 
     public override void OnNetworkDespawn()
     {
-        timeRemaining.OnValueChanged -= OnTimeChanged;
-        timerStarted.OnValueChanged -= OnTimerStartedChanged;
-    }
-
-    private void Update()
-    {
-        if (!IsServer || enemySpawner == null)
-            return;
-
-        if (!timerStarted.Value && enemySpawner.MatchStarted)
-            timerStarted.Value = true;
-
-        if (!timerStarted.Value || timeRemaining.Value <= 0f)
-            return;
-
-        timeRemaining.Value = Mathf.Max(
-            0f,
-            timeRemaining.Value - Time.deltaTime
-        );
+        if (matchTimerSync != null)
+        {
+            matchTimerSync.TimeRemaining.OnValueChanged -= OnTimeChanged;
+        }
     }
 
     private void OnTimeChanged(float oldValue, float newValue)
@@ -88,14 +62,10 @@ public class MatchTimer : NetworkBehaviour
         UpdateTimerDisplay(newValue);
     }
 
-    private void OnTimerStartedChanged(bool oldValue, bool newValue)
+    private void UpdateTimerDisplay(float elapsedTime)
     {
-        UpdateTimerDisplay(timeRemaining.Value);
-    }
+        int totalSeconds = Mathf.FloorToInt(elapsedTime);
 
-    private void UpdateTimerDisplay(float time)
-    {
-        int totalSeconds = Mathf.CeilToInt(time);
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;
 
@@ -108,6 +78,7 @@ public class MatchTimer : NetworkBehaviour
             MatchTimer_2.text = timeText;
     }
 
+    // Called by the restart button.
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void RequestRestartServerRpc(RpcParams rpcParams = default)
     {
@@ -120,24 +91,35 @@ public class MatchTimer : NetworkBehaviour
 
         if (spawner == null)
         {
+            Debug.LogError("[MatchTimer] EnemySpawner was not found!");
             restartInProgress = false;
             return;
         }
 
+        // Reset both players' lives.
         PlayerLives[] players =
             FindObjectsByType<PlayerLives>(FindObjectsSortMode.None);
 
         foreach (PlayerLives player in players)
+        {
             player.ResetLivesServer();
+        }
 
-        timerStarted.Value = false;
-        timeRemaining.Value = matchDuration;
+        // Reset the synchronized stopwatch.
+        if (matchTimerSync != null)
+        {
+            matchTimerSync.ResetTimerServer();
+        }
 
+        // Restart dragon encounters.
         spawner.RestartMatch();
 
+        // Hide the winner panel on both screens.
         HideWinnerClientRpc();
 
         restartInProgress = false;
+
+        Debug.Log("[MatchTimer] Match restarted!");
     }
 
     [ClientRpc]

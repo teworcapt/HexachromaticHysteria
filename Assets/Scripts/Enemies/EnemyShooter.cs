@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using Unity.Netcode;
 
@@ -32,10 +33,11 @@ public class EnemyShooter : NetworkBehaviour
     private ulong targetClientId;
     private float fireTimer;
     private Vector3 startingPosition;
+
+    // First dragon starts left, second starts right.
     private int moveDirection = 1;
 
     private float spiralAngle;
-
     private DragonController dragonController;
 
     public void SetTargetClient(ulong clientId)
@@ -51,6 +53,11 @@ public class EnemyShooter : NetworkBehaviour
     public void SetArenaBounds(BoxCollider2D bounds)
     {
         arenaBounds = bounds;
+    }
+
+    public void SetInitialMoveDirection(int direction)
+    {
+        moveDirection = direction < 0 ? -1 : 1;
     }
 
     public override void OnNetworkSpawn()
@@ -153,26 +160,15 @@ public class EnemyShooter : NetworkBehaviour
     // FIRE - X PATTERN
     private void ShootXPattern()
     {
-        Vector2 targetDirection =
-            ((Vector2)target.position - (Vector2)transform.position).normalized;
-
-        float baseAngle = Mathf.Atan2(
-            targetDirection.y,
-            targetDirection.x
-        ) * Mathf.Rad2Deg;
-
         float[] angles = { -45f, 45f, 135f, 225f };
 
         foreach (float angle in angles)
-        {
-            ShootAtAngle(baseAngle + angle);
-        }
+            ShootAtAngle(angle);
     }
 
     // WIND - SPIRAL PATTERN
     private void ShootSpiralPattern()
     {
-        // Fire two opposing bullets whose angles rotate over time.
         ShootAtAngle(spiralAngle);
         ShootAtAngle(spiralAngle + 180f);
 
@@ -187,16 +183,13 @@ public class EnemyShooter : NetworkBehaviour
     {
         float[] angles =
         {
-        0f, 45f, 90f, 135f,
-        180f, 225f, 270f, 315f
-    };
+            0f, 45f, 90f, 135f,
+            180f, 225f, 270f, 315f
+        };
 
         foreach (float angle in angles)
-        {
             ShootAtAngle(angle);
-        }
     }
-
 
     // WATER - CIRCULAR PATTERN
     private void ShootCircularPattern()
@@ -207,9 +200,7 @@ public class EnemyShooter : NetworkBehaviour
         float angleStep = 360f / circularBulletCount;
 
         for (int i = 0; i < circularBulletCount; i++)
-        {
             ShootAtAngle(angleStep * i);
-        }
     }
 
     // COMMON BULLET FIRING METHOD

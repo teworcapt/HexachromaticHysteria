@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using Unity.Netcode;
 
@@ -12,11 +13,11 @@ public enum DragonType
 [RequireComponent(typeof(SpriteRenderer))]
 public class DragonController : NetworkBehaviour
 {
-    [Header("Dragon Sprites")]
-    [SerializeField] private Sprite fireDragonSprite;
-    [SerializeField] private Sprite windDragonSprite;
-    [SerializeField] private Sprite earthDragonSprite;
-    [SerializeField] private Sprite waterDragonSprite;
+    [Header("Dragon Appearance")]
+    [SerializeField] private Color fireColor = new Color(1f, 0.25f, 0.08f);
+    [SerializeField] private Color windColor = new Color(0.2f, 0.8f, 0.25f);
+    [SerializeField] private Color earthColor = new Color(0.55f, 0.35f, 0.2f);
+    [SerializeField] private Color waterColor = new Color(0.1f, 0.3f, 1f);
 
     private SpriteRenderer spriteRenderer;
 
@@ -34,19 +35,10 @@ public class DragonController : NetworkBehaviour
         spriteRenderer = GetComponent<SpriteRenderer>();
     }
 
-    public void SetDragonType(DragonType type)
-    {
-        if (IsSpawned && !IsServer)
-            return;
-
-        dragonType.Value = type;
-        UpdateSprite(type);
-    }
-
     public override void OnNetworkSpawn()
     {
         dragonType.OnValueChanged += OnDragonTypeChanged;
-        UpdateSprite(dragonType.Value);
+        UpdateDragonColor(dragonType.Value);
     }
 
     public override void OnNetworkDespawn()
@@ -54,40 +46,44 @@ public class DragonController : NetworkBehaviour
         dragonType.OnValueChanged -= OnDragonTypeChanged;
     }
 
+    public void SetDragonType(DragonType newType)
+    {
+        if (!IsServer)
+            return;
+
+        dragonType.Value = newType;
+        UpdateDragonColor(newType);
+    }
+
     private void OnDragonTypeChanged(
         DragonType previousType,
         DragonType newType)
     {
-        UpdateSprite(newType);
+        UpdateDragonColor(newType);
     }
 
-    private void UpdateSprite(DragonType type)
+    private void UpdateDragonColor(DragonType type)
     {
         if (spriteRenderer == null)
-            spriteRenderer = GetComponent<SpriteRenderer>();
-
-        Sprite newSprite = null;
+            return;
 
         switch (type)
         {
             case DragonType.FireDragon:
-                newSprite = fireDragonSprite;
+                spriteRenderer.color = fireColor;
                 break;
 
             case DragonType.WindDragon:
-                newSprite = windDragonSprite;
+                spriteRenderer.color = windColor;
                 break;
 
             case DragonType.EarthDragon:
-                newSprite = earthDragonSprite;
+                spriteRenderer.color = earthColor;
                 break;
 
             case DragonType.WaterDragon:
-                newSprite = waterDragonSprite;
+                spriteRenderer.color = waterColor;
                 break;
         }
-
-        if (newSprite != null)
-            spriteRenderer.sprite = newSprite;
     }
 }

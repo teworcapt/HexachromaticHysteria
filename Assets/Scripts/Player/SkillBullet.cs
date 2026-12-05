@@ -10,7 +10,8 @@ public class SkillBullet : NetworkBehaviour
     [SerializeField] private float lifetime = 3f;
 
     private Rigidbody2D rb;
-    private EnemyHealth targetEnemy;
+
+    private ulong targetClientId;
     private Vector2 direction;
     private float lifeTimer;
 
@@ -24,7 +25,9 @@ public class SkillBullet : NetworkBehaviour
         if (!IsServer || assignedEnemy == null)
             return;
 
-        targetEnemy = assignedEnemy;
+        // Remember the player whose dragons this bullet can damage.
+        targetClientId = assignedEnemy.TargetClientId;
+
         direction = Vector2.up;
         lifeTimer = lifetime;
 
@@ -52,18 +55,28 @@ public class SkillBullet : NetworkBehaviour
         if (!IsServer || !IsSpawned)
             return;
 
-        EnemyHealth hitEnemy = other.GetComponentInParent<EnemyHealth>();
+        EnemyHealth hitEnemy =
+            other.GetComponentInParent<EnemyHealth>();
 
         if (hitEnemy == null)
             return;
 
-        // Only damage the enemy assigned to this skill.
-        if (hitEnemy != targetEnemy)
+        if (!hitEnemy.IsSpawned)
             return;
 
-        int damage = Mathf.Max(1, Mathf.RoundToInt(
-            hitEnemy.MaxHealth / 6f
-        ));
+        // Only damage dragons belonging to this player's arena.
+        if (hitEnemy.TargetClientId != targetClientId)
+            return;
+
+        int damage = Mathf.Max(
+            1,
+            Mathf.RoundToInt(hitEnemy.MaxHealth / 6f)
+        );
+
+        Debug.Log(
+            $"[SkillBullet] Hit {hitEnemy.name} belonging to player " +
+            $"{targetClientId}. Applying {damage} damage."
+        );
 
         hitEnemy.TakeDamage(damage);
 
